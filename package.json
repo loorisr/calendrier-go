@@ -1,0 +1,17 @@
+{
+  "name": "calendrier",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild web/app.js web/style.css --bundle --minify --target=es2023 --outdir=dist && cp web/index.html web/manifest.webmanifest web/icon.svg web/icon.png dist/",
+    "test": "node --test \"web/*.test.mjs\""
+  },
+  "dependencies": {
+    "fullcalendar": "7.2.0",
+    "ical.js": "2.2.1",
+    "temporal-polyfill": "1.0.9"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

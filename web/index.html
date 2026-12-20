@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
+<title>Calendrier</title>
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h8"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m16 3 3.5 3.5L16 10M4.5 12V9.5a3 3 0 0 1 3-3h12M8 21l-3.5-3.5L8 14M19.5 12v2.5a3 3 0 0 1-3 3h-12"/></symbol>
+</svg>
+
+<aside id="side" aria-label="Calendriers">
+  <button class="primary new" data-do="new"><svg><use href="#i-plus"/></svg>Nouvel événement</button>
+  <div id="mini-side"><section id="mini" aria-label="Choisir un jour"></section></div>
+  <section>
+    <h2>Calendriers</h2>
+    <ul id="cals"></ul>
+  </section>
+</aside>
+<div id="scrim"></div>
+
+<main>
+  <header>
+    <button class="icon" data-do="menu" aria-label="Afficher ou masquer le panneau" aria-controls="side"><svg><use href="#i-menu"/></svg></button>
+    <h1 id="title" aria-live="polite"></h1>
+    <div class="nav">
+      <button class="soft" data-do="today">Aujourd’hui</button>
+      <button class="icon" data-do="prev" aria-label="Précédent"><svg><use href="#i-prev"/></svg></button>
+      <button class="icon" data-do="next" aria-label="Suivant"><svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="segmented" role="group" aria-label="Vue">
+      <button data-view="month">Mois</button><button data-view="week">Semaine</button><button data-view="list">Liste</button>
+    </div>
+  </header>
+  <div id="progress" hidden></div>
+  <div id="mini-main"></div>
+  <div id="grid"><div id="calendar"></div></div>
+  <div id="state" hidden><p></p><button class="primary">Réessayer</button></div>
+</main>
+<button class="primary fab" data-do="new" aria-label="Nouvel événement"><svg><use href="#i-plus"/></svg></button>
+
+<div id="card" popover role="dialog" aria-labelledby="card-title">
+  <div class="card-head"><i class="dot"></i><h2 id="card-title"></h2>
+    <button class="icon" popovertarget="card" popovertargetaction="hide" aria-label="Fermer"><svg><use href="#i-close"/></svg></button></div>
+  <p data-f="when"><svg><use href="#i-clock"/></svg><span></span></p>
+  <p data-f="repeat"><svg><use href="#i-repeat"/></svg><span>Se répète</span></p>
+  <p data-f="location"><svg><use href="#i-pin"/></svg><span></span></p>
+  <p data-f="description"><svg><use href="#i-text"/></svg><span></span></p>
+  <p class="cal-name"></p>
+  <div class="actions"><button class="danger" data-do="delete">Supprimer</button><button class="soft" data-do="edit">Modifier</button></div>
+</div>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form method="dialog">
+    <div class="card-head"><h2 id="editor-title"></h2>
+      <button class="icon" type="button" data-do="cancel" aria-label="Fermer"><svg><use href="#i-close"/></svg></button></div>
+    <p class="note" id="series-note" hidden></p>
+    <input name="title" class="big" placeholder="Titre" aria-label="Titre" required autocomplete="off" autofocus>
+    <label class="switch">Journée entière<input name="allDay" type="checkbox" role="switch"></label>
+    <div class="when"><span>Début</span><input name="startDate" type="date" required aria-label="Date de début"><input name="startTime" type="time" required aria-label="Heure de début"></div>
+    <div class="when"><span>Fin</span><input name="endDate" type="date" required aria-label="Date de fin"><input name="endTime" type="time" required aria-label="Heure de fin"></div>
+    <label>Calendrier<select name="calendar"></select></label>
+    <label>Lieu<input name="location" autocomplete="off"></label>
+    <label>Description<textarea name="description" rows="3"></textarea></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="soft" data-do="cancel">Annuler</button><button class="primary">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-text">
+  <form method="dialog"><p id="confirm-text"></p>
+    <div class="actions"><button class="soft" value="">Annuler</button><button class="danger" value="yes">Supprimer la série</button></div></form>
+</dialog>
+
+<div id="toast" popover="manual" role="status"><span></span><button>Annuler</button></div>
+</body>
+</html>
