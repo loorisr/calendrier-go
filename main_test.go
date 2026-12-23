@@ -46,6 +46,19 @@ func TestHandler(t *testing.T) {
 		t.Errorf("401 not relayed: %d %v", w.Code, w.Header())
 	}
 
+	do("PROPFIND", "/dav/", map[string]string{
+		"X-Remote-User": "alice", "X_Remote_User": "alice", "Remote-User": "alice", "X-Script-Name": "/x",
+		"Depth": "1", "X-Forwarded-For": "203.0.113.9",
+	})
+	for name := range got.Header {
+		if n := strings.ToLower(strings.ReplaceAll(name, "_", "-")); strings.HasSuffix(n, "remote-user") || n == "x-script-name" {
+			t.Errorf("%s relayed", name)
+		}
+	}
+	if got.Header.Get("Depth") != "1" || got.Header.Get("X-Forwarded-For") != "203.0.113.9, 192.0.2.1" {
+		t.Errorf("bad upstream headers: %v", got.Header)
+	}
+
 	if w = do("PUT", "/dav/x", map[string]string{"Sec-Fetch-Site": "cross-site"}); w.Code != 403 || got != nil {
 		t.Errorf("cross-site write: %d", w.Code)
 	}

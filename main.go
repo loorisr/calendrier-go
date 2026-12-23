@@ -22,6 +22,13 @@ var dist embed.FS
 // FullCalendar sets inline styles, hence 'unsafe-inline' for styles only.
 const csp = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
+// Radicale can be set up to trust identity headers such as X-Remote-User, and
+// reads "_" as "-" in their names: relay only what the page needs.
+var relayed = []string{
+	"Accept", "Accept-Encoding", "Authorization", "Content-Type", "Depth",
+	"If-Match", "If-None-Match", "User-Agent", "X-Forwarded-For",
+}
+
 func parseUpstream(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -40,8 +47,13 @@ func newHandler(upstream *url.URL, extra []string, static fs.FS) http.Handler {
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(upstream)
-			r.SetXForwarded()
-			r.Out.Header.Del("Cookie")
+			r.Out.Header = http.Header{}
+			for _, name := range relayed {
+				if values := r.In.Header.Values(name); len(values) > 0 {
+					r.Out.Header[name] = values
+				}
+			}
+			r.SetXForwarded() // appends to the X-Forwarded-For set by Caddy
 		},
 	}
 	dav := http.StripPrefix("/dav", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
