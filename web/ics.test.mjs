@@ -89,3 +89,28 @@ test('changing the time of a series keeps every occurrence', () => {
   assert.equal(got[0].end - got[0].start, 7200e3)
   assert.throws(() => update(ics(weekly), { shift: 7 * 3600e3, duration: 3600e3 }))
 })
+
+test('hostile events are given up on instead of freezing the page', () => {
+  const at = 'DTSTART:20261201T000000Z'
+  const hour = 'DURATION:PT1H'
+  const zone = (rule) => `BEGIN:VTIMEZONE\nTZID:T\nBEGIN:STANDARD\nTZOFFSETFROM:+0100\nTZOFFSETTO:+0200\nDTSTART:19700101T000000\nRRULE:${rule}\nEND:STANDARD\nEND:VTIMEZONE\n`
+  const never = 'FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30'
+  const hostile = [
+    ...['FREQ=SECONDLY', 'FREQ=MINUTELY;COUNT=40000', never, 'FREQ=DAILY;INTERVAL=999999999999', 'FREQ=WEEKLY;INTERVAL=999999999999']
+      .map((rule) => ics(vevent(`${at}\n${hour}\nRRULE:${rule}`))),
+    ics(vevent('DTSTART:19700101T000000Z\nDURATION:PT1S\nRRULE:FREQ=SECONDLY')),
+    ics(vevent('DTSTART:19700101T000000Z\nDTEND:99991231T000000Z\nRRULE:FREQ=DAILY')),
+    ics(vevent(`${at}\nDURATION:P999999999999D`)),
+    ics(vevent(`${at}\n${hour}\nRRULE:FREQ=DAILY;COUNT=2`) + vevent(`RECURRENCE-ID:20261202T000000Z\n${at}\nDURATION:PT999999999999999S`)),
+    ...['FREQ=SECONDLY', never].map((rule) => ics(vevent(`DTSTART;TZID=T:20261201T000000\n${hour}`), zone(rule))),
+  ]
+  for (const text of hostile) assert.throws(() => expand(text, ...days('2026-11-30', '2027-01-11')), /Trop d'occurrences|trop long/, text)
+})
+
+test('long-running but reasonable series are still shown', () => {
+  const count = (start, rule) => expand(ics(vevent(`${start}\nDURATION:PT1H\nRRULE:${rule}`)), ...days('2026-11-30', '2027-01-11')).length
+  assert.equal(count('DTSTART:19300101T100000Z', 'FREQ=DAILY'), 42)
+  assert.equal(count('DTSTART;TZID=Europe/Paris:19700105T100000', 'FREQ=WEEKLY'), 6)
+  assert.equal(count('DTSTART:20220101T000000Z', 'FREQ=HOURLY'), 42 * 24)
+  assert.equal(count('DTSTART:20000101T080000Z', 'FREQ=DAILY;BYHOUR=8,12,20'), 42 * 3)
+})

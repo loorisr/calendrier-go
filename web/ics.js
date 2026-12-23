@@ -12,8 +12,39 @@ const vevents = (root) => root.getAllSubcomponents('vevent')
 const masterOf = (root) => vevents(root).find((v) => !v.hasProperty('recurrence-id'))
 const textOf = (vevent, name) => String(vevent.getFirstPropertyValue(name) ?? '')
 
-// Every occurrence of the event that touches [from, to).
+// A shared or imported event can keep ical.js busy forever: one occurrence per
+// second, a 30 February, a duration of a million years... Meter its inner loops
+// so that expand() gives up instead of freezing the page.
+const MAX_STEPS = 50_000 // hourly for 5 years, daily for 130
+const MAX_OCCURRENCES = 2_000 // hourly on a six-week grid is about 1,000
+let steps = Infinity
+
+function meter(proto, name, cost) {
+  const original = proto[name]
+  proto[name] = function (...args) {
+    steps -= cost.apply(this, args)
+    if (!(steps >= 0)) throw new Error('Événement trop long à calculer.') // also catches NaN
+    return original.apply(this, args)
+  }
+}
+const months = (days) => Math.trunc(Math.abs(days) / 32) // 0 within a month, even on the 31st at 23:59
+meter(ICAL.RecurIterator.prototype, 'check_contracting_rules', () => 1) // once per candidate date
+meter(ICAL.RecurIterator.prototype, 'increment_monthday', months)
+meter(ICAL.Time.prototype, 'adjust', function (d, h, m, s, t = this._time) {
+  return months(t.day + d + (t.hour + h) / 24 + (t.minute + m) / 1440 + (t.second + s) / 86400)
+})
+
+// Every occurrence of the event that touches [from, to). Throws if there are too many.
 export function expand(text, from, to) {
+  steps = MAX_STEPS
+  try {
+    return occurrences(text, from, to)
+  } finally {
+    steps = Infinity
+  }
+}
+
+function occurrences(text, from, to) {
   const root = new ICAL.Component(ICAL.parse(text))
   const out = []
   const add = (item, start, end, recurring) => {
@@ -21,6 +52,7 @@ export function expand(text, from, to) {
     const s = start.toJSDate()
     const e = end.toJSDate()
     if (s >= to || (e <= from && s < from)) return
+    if (out.length === MAX_OCCURRENCES) throw new Error("Trop d'occurrences à afficher.")
     out.push({
       title: item.summary || '',
       location: item.location || '',

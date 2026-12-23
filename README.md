@@ -35,6 +35,7 @@ La connexion utilise le compte Radicale. Pour se déconnecter, fermer le navigat
 ## Limites
 
 - Événements récurrents : modification de toute la série seulement (titre, lieu, description, et l'heure si aucune date n'a été déplacée ou supprimée). Ils se créent depuis le téléphone.
+- Un événement au calcul démesuré (répété chaque minute ou chaque seconde sans fin, par exemple) n'est pas affiché.
 - Pas de tâches, d'invitations ni de mode hors ligne.
 
 ## Développer
